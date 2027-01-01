@@ -30,7 +30,7 @@ def cmd_profiles(_args) -> object:
                 "name": p.name,
                 "base_url": p.base_url,
                 "allowed_hosts": list(p.allowed_hosts),
-                "client_id_credential": p.client_id_credential,
+                "client_id": p.client_id,
                 "client_secret_credential": p.client_secret_credential,
             }
             for p in profiles.values()

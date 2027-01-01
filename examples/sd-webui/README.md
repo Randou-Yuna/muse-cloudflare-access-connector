@@ -3,9 +3,9 @@
 `profiles.example.json` in this folder is the data entry for a Stable
 Diffusion WebUI or Forge server behind Cloudflare Access. Copy its
 profile into your installed `profiles.json`, replace `sd.example.com`
-with your service hostname in both `base_url` and `allowed_hosts`, and
-register the two credentials named there through Muse's secure
-credential flow.
+with your service hostname in both `base_url` and `allowed_hosts`, set
+`auth.client_id` to your service token's client ID, and register the
+secret credential named there through Muse's secure credential flow.
 
 Then verify and generate:
 

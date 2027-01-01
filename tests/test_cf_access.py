@@ -30,9 +30,9 @@ VALID = {
         "example-service": {
             "base_url": "https://service.example.com",
             "allowed_hosts": ["service.example.com"],
-            "credentials": {
-                "client_id": "custom.cloudflare-access-example-service-client-id",
-                "client_secret": "custom.cloudflare-access-example-service-client-secret",
+            "auth": {
+                "client_id": "00000000000000000000000000000000.access",
+                "client_secret_credential": "custom.cloudflare-access-example-service-client-secret",
             },
         }
     },
@@ -82,17 +82,18 @@ class DataLoadingTests(unittest.TestCase):
             with self.assertRaises(CfAccessError):
                 load_profiles(write_profiles(Path(tmp), data))
 
-    def test_same_credential_for_both_halves_rejected(self):
+    def test_secret_value_instead_of_credential_name_rejected(self):
         data = json.loads(json.dumps(VALID))
-        creds = data["profiles"]["example-service"]["credentials"]
-        creds["client_secret"] = creds["client_id"]
+        auth = data["profiles"]["example-service"]["auth"]
+        auth["client_secret_credential"] = "a-real-looking-secret-value"
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(CfAccessError):
                 load_profiles(write_profiles(Path(tmp), data))
 
-    def test_credential_value_instead_of_name_rejected(self):
+    def test_credential_name_as_client_id_rejected(self):
         data = json.loads(json.dumps(VALID))
-        data["profiles"]["example-service"]["credentials"]["client_id"] = "abc123"
+        auth = data["profiles"]["example-service"]["auth"]
+        auth["client_id"] = "custom.cloudflare-access-example-service-client-id"
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(CfAccessError):
                 load_profiles(write_profiles(Path(tmp), data))

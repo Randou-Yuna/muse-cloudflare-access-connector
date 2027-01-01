@@ -26,33 +26,36 @@ Cloudflare Access:
     "example-service": {
       "base_url": "https://service.example.com",
       "allowed_hosts": ["service.example.com"],
-      "credentials": {
-        "client_id": "custom.cloudflare-access-example-service-client-id",
-        "client_secret": "custom.cloudflare-access-example-service-client-secret"
+      "auth": {
+        "client_id": "00000000000000000000000000000000.access",
+        "client_secret_credential": "custom.cloudflare-access-example-service-client-secret"
       }
     }
   }
 }
 ```
 
-The data file holds credential names, never credential values. There is
-no database: helpers read the file at process start, validate it, make
-one request or a few, and exit. Nothing is written back.
+The data file holds the client ID, which is an identifier that cannot
+authenticate on its own, plus the name of the credential holding the
+client secret. The secret value never enters the data file. There is no
+database: helpers read the file at process start, validate it, make one
+request or a few, and exit. Nothing is written back.
 
 ## Secrets
 
-Secrets live only in Muse's secure credential store. A Cloudflare Access
-service token is a client ID and a client secret sent as two headers.
-One Muse API credential carries one header placement, so each profile
-registers two credentials:
+The client secret lives only in Muse's secure credential store. A
+Cloudflare Access service token is a client ID and a client secret sent
+as two headers. Muse's egress refuses a request that matches multiple
+credential surrogates (`credential_ambiguity`, verified 2027-01-01), so
+each profile registers exactly one credential:
 
-- `custom_header:CF-Access-Client-Id` for the client ID
 - `custom_header:CF-Access-Client-Secret` for the client secret
 
-Both are bound to the profile's `allowed_hosts` at registration. Helpers
-receive `hsurr:` surrogates and Muse swaps in the real values only on
-approved HTTPS requests to registered hosts. Redirects are refused, so a
-credential cannot be carried to a different host.
+The credential is bound to the profile's `allowed_hosts` at
+registration. Helpers receive its `hsurr:` surrogate and Muse swaps in
+the real secret only on approved HTTPS requests to registered hosts.
+The client ID travels as a plain header from the data file. Redirects
+are refused, so the secret cannot be carried to a different host.
 
 ## Layers
 
@@ -61,9 +64,9 @@ service helper (optional, per service)   bin/sd-webui.py
 generic CLI (any profile, any path)      bin/cf-access.py
 transport (Access auth, guards)          bin/cf_access.py
 data (user-owned, untracked)             profiles.json
-secrets (Muse credential store)          two credentials per profile
+secret (Muse credential store)           one credential per profile
 ```
 
-A new service behind Access needs only a data entry and its two
-credential registrations. The generic CLI can call it immediately. A
-dedicated helper is added only when the service deserves named commands.
+A new service behind Access needs only a data entry and one credential
+registration. The generic CLI can call it immediately. A dedicated
+helper is added only when the service deserves named commands.

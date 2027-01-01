@@ -1,1 +1,15 @@
-{"profiles":{"sd-webui":{"allowed_hosts":["sd.example.com"],"base_url":"https://sd.example.com","credentials":{"client_id":"custom.cloudflare-access-sd-webui-client-id","client_secret":"custom.cloudflare-access-sd-webui-client-secret"}}},"version":1}
+{
+  "version": 1,
+  "profiles": {
+    "sd-webui": {
+      "base_url": "https://sd.example.com",
+      "allowed_hosts": [
+        "sd.example.com"
+      ],
+      "auth": {
+        "client_id": "00000000000000000000000000000000.access",
+        "client_secret_credential": "custom.cloudflare-access-sd-webui-client-secret"
+      }
+    }
+  }
+}

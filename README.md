@@ -28,7 +28,7 @@ credential pages.
 1. 取得專案（git clone 或下載），先閱讀 README.md、docs/design.md、docs/setup.md 與 CONNECTOR.md，理解程式碼與資料分離的設計和安全規則。
 2. 先問我服務的公開網址，並提醒我在 Cloudflare 建立 service token、把 Access application 的 policy 設為 Service Auth 並包含這組 token。提醒我不要把 client ID 或 client secret 貼進聊天室或任何檔案。
 3. 執行 bin/install.py 安裝到 ~/workspace/custom-connectors/custom.cloudflare-access/，然後依我的服務改寫那裡的 profiles.json 資料檔。程式碼不要寫入我的網域或憑證名稱。
-4. 用 Muse 的安全憑證流程註冊兩個憑證，placement 分別是 custom_header:CF-Access-Client-Id 與 custom_header:CF-Access-Client-Secret，hosts 是我的服務網域。我會在安全頁面依序輸入 client ID 與 client secret。
+4. 把 client ID 寫進 profiles.json 的 auth.client_id，它是識別碼。用 Muse 的安全憑證流程註冊一個憑證，placement 是 custom_header:CF-Access-Client-Secret，hosts 是我的服務網域。我會在安全頁面輸入 client secret。
 5. 驗證：cf-access.py profiles 列得出我的 profile，並用一個唯讀路徑成功呼叫我的服務。失敗時依 CONNECTOR.md 的錯誤處理分辨是 policy、token 還是註冊問題。
 6. 全程遵守專案的安全規則。secret 只進 Muse 的安全憑證儲存，不進聊天、不進檔案、不進程式碼。profiles.json 只放憑證名稱，不放值。
 ```
@@ -40,7 +40,7 @@ service helper (optional)   bin/sd-webui.py
 generic CLI                 bin/cf-access.py
 transport                   bin/cf_access.py
 data (yours, untracked)     profiles.json
-secrets (Muse store)        two credentials per profile
+secret (Muse store)         one credential per profile
 ```
 
 - `bin/cf_access.py` is the transport. It loads and validates the data

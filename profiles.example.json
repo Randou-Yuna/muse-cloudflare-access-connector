@@ -1,1 +1,15 @@
-{"profiles":{"example-service":{"allowed_hosts":["service.example.com"],"base_url":"https://service.example.com","credentials":{"client_id":"custom.cloudflare-access-example-service-client-id","client_secret":"custom.cloudflare-access-example-service-client-secret"}}},"version":1}
+{
+  "version": 1,
+  "profiles": {
+    "example-service": {
+      "base_url": "https://service.example.com",
+      "allowed_hosts": [
+        "service.example.com"
+      ],
+      "auth": {
+        "client_id": "00000000000000000000000000000000.access",
+        "client_secret_credential": "custom.cloudflare-access-example-service-client-secret"
+      }
+    }
+  }
+}

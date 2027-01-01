@@ -7,11 +7,14 @@ Code and data are separate in this connector:
   credential names, and no service-specific logic. It is safe to publish.
 - Data (profiles.json, created by the user at install time) names each
   service behind Cloudflare Access: its base URL, the hosts it may call,
-  and the two registered Muse credentials that carry its service token.
-  The data file holds credential names only, never credential values.
-- Secrets live only in Muse's secure credential store. Helpers handle
-  hsurr: surrogates from dynamic_credentials.py, and Muse swaps in the
-  real values on approved HTTPS requests to registered hosts.
+  its service-token client ID, and the registered Muse credential that
+  carries its client secret. The client ID is an identifier, not a
+  secret; it cannot authenticate on its own.
+- The client secret lives only in Muse's secure credential store.
+  Helpers handle its hsurr: surrogate from dynamic_credentials.py, and
+  Muse swaps in the real value on approved HTTPS requests to registered
+  hosts. A request carries exactly one surrogate, because Muse's egress
+  refuses requests that match multiple credential surrogates.
 
 There is no database. The data file is plain JSON, read at process start,
 and helpers are stateless one-shot processes.
@@ -37,6 +40,7 @@ DEFAULT_PROFILES_PATH = CONNECTOR_DIR / "profiles.json"
 PROFILES_ENV_VAR = "CF_ACCESS_PROFILES"
 SCHEMA_VERSION = 1
 _CREDENTIAL_NAME_RE = re.compile(r"^custom\.[a-z0-9][a-z0-9-]*$")
+_CLIENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 _HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
 
 
@@ -49,7 +53,7 @@ class Profile:
     name: str
     base_url: str
     allowed_hosts: tuple[str, ...]
-    client_id_credential: str
+    client_id: str
     client_secret_credential: str
 
 
@@ -86,9 +90,9 @@ def load_profiles(path: Path | None = None) -> dict[str, Profile]:
 def _parse_profile(name: str, entry: object) -> Profile:
     if not isinstance(entry, dict):
         raise CfAccessError(f"profile {name}: entry must be an object")
-    credentials = entry.get("credentials")
-    if not isinstance(credentials, dict):
-        raise CfAccessError(f"profile {name}: \"credentials\" must be an object")
+    auth = entry.get("auth")
+    if not isinstance(auth, dict):
+        raise CfAccessError(f"profile {name}: \"auth\" must be an object")
     allowed_hosts = entry.get("allowed_hosts")
     if not isinstance(allowed_hosts, list) or not allowed_hosts:
         raise CfAccessError(f"profile {name}: \"allowed_hosts\" must be a non-empty list")
@@ -96,8 +100,8 @@ def _parse_profile(name: str, entry: object) -> Profile:
         name=name,
         base_url=str(entry.get("base_url", "")).rstrip("/"),
         allowed_hosts=tuple(str(h).lower() for h in allowed_hosts),
-        client_id_credential=str(credentials.get("client_id", "")),
-        client_secret_credential=str(credentials.get("client_secret", "")),
+        client_id=str(auth.get("client_id", "")),
+        client_secret_credential=str(auth.get("client_secret_credential", "")),
     )
     _validate_profile(profile)
     return profile
@@ -125,19 +129,19 @@ def _validate_profile(profile: Profile) -> None:
             )
     if len(set(profile.allowed_hosts)) != len(profile.allowed_hosts):
         raise CfAccessError(f"profile {profile.name}: allowed_hosts has duplicates")
-    for label, credential in (
-        ("client_id", profile.client_id_credential),
-        ("client_secret", profile.client_secret_credential),
+    if not _CLIENT_ID_RE.match(profile.client_id) or profile.client_id.startswith(
+        "custom."
     ):
-        if not _CREDENTIAL_NAME_RE.match(credential):
-            raise CfAccessError(
-                f"profile {profile.name}: credentials.{label} must be a registered "
-                f"credential name like custom.<provider>, got {credential!r}"
-            )
-    if profile.client_id_credential == profile.client_secret_credential:
         raise CfAccessError(
-            f"profile {profile.name}: client_id and client_secret credentials "
-            "must be two different registered credentials"
+            f"profile {profile.name}: auth.client_id must be the service-token "
+            f"client ID value (an identifier, usually ending in .access), "
+            f"got {profile.client_id!r}"
+        )
+    if not _CREDENTIAL_NAME_RE.match(profile.client_secret_credential):
+        raise CfAccessError(
+            f"profile {profile.name}: auth.client_secret_credential must be a "
+            f"registered credential name like custom.<provider>, "
+            f"got {profile.client_secret_credential!r}"
         )
 
 
@@ -187,10 +191,8 @@ def request(
     if json_body is not None:
         data = json.dumps(json_body).encode("utf-8")
         headers["Content-Type"] = "application/json"
+    headers["CF-Access-Client-Id"] = profile.client_id
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
-    add_surrogate_to_request(
-        req, profile.client_id_credential, allowed_hosts=profile.allowed_hosts
-    )
     add_surrogate_to_request(
         req, profile.client_secret_credential, allowed_hosts=profile.allowed_hosts
     )

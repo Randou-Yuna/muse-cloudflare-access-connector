@@ -2,17 +2,17 @@
 
 - `custom.cloudflare-access` is the generic transport for services behind Cloudflare Zero Trust Access. It authenticates with a Cloudflare Access service token, sent as the `CF-Access-Client-Id` and `CF-Access-Client-Secret` headers, and it knows nothing about the service behind Access.
 
-- Code and data are separate. The code in `bin/` contains no hostnames and no credential names. The data file `profiles.json` beside this doc names each service, its base URL, the hosts it may call, and the two registered Muse credentials that carry its service token. The data file holds credential names only, never values, and there is no database.
+- Code and data are separate. The code in `bin/` contains no hostnames and no credential names. The data file `profiles.json` beside this doc names each service, its base URL, the hosts it may call, its service-token client ID, and the registered Muse credential that carries its client secret. The client ID is an identifier and cannot authenticate on its own. The secret value never enters the data file, and there is no database.
 
 - The generic entry point is `python3 ~/workspace/custom-connectors/custom.cloudflare-access/bin/cf-access.py`. It lists profiles and calls any path on a profile through the authenticated transport. Service helpers such as `bin/sd-webui.py` are thin layers over the same transport.
 
 ## Connect
 
-- A service token needs two registered credentials because one Muse API credential carries one header placement. For each profile, register the client ID and the client secret as separate `api_key` credentials. The provider slug is the credential name in the profile without the `custom.` prefix, the placements are `custom_header:CF-Access-Client-Id` and `custom_header:CF-Access-Client-Secret`, and `api_hosts` is the profile's `allowed_hosts` list. Reuse those exact details to reconnect either half.
+- Register one credential per profile, for the client secret. The provider slug is the profile's `auth.client_secret_credential` name without the `custom.` prefix, the scheme is `api_key`, the placement is `custom_header:CF-Access-Client-Secret`, and `api_hosts` is the profile's `allowed_hosts` list. Reuse those exact details to reconnect. The client ID travels as a plain header from the data file, because Muse's egress refuses a request that matches multiple credential surrogates, so a request carries exactly one surrogate.
 
 - The Cloudflare Access application policy must use the Service Auth action and include this service token. Without that policy, Access redirects to an identity provider login and the transport refuses the redirect.
 
-- The registered `api_hosts` list is fixed at setup. Adding another host for the same token later means registering the pair again and re-entering both values, so name every host the token should reach before the first registration.
+- The registered `api_hosts` list is fixed at setup. Adding another host for the same token later means registering the credential again and re-entering the secret, so name every host the token should reach before the first registration.
 
 - Prove access with a harmless read before any change. List the profiles first, then call a read-only path on the service:
 
@@ -24,13 +24,13 @@ python3 ~/workspace/custom-connectors/custom.cloudflare-access/bin/cf-access.py 
 
 - The registered connections hold the credentials. Helpers import `/opt/muse/skills/custom-connector-setup/bin/dynamic_credentials.py`, which returns an `hsurr:` surrogate and places it where the provider reads the key. Muse swaps in the real credential only on an approved request to a registered host.
 
-- Never put a key, token, password or cookie in this doc, a helper, the data file, a command argument, an environment variable or a log. Never ask the user to paste one in chat.
+- Never put the client secret, or any key, token, password or cookie, in this doc, a helper, the data file, a command argument, an environment variable or a log. Never ask the user to paste the secret in chat. The client ID is the one exception: it is an identifier and belongs in the data file.
 
 - Keep redirects disabled on authenticated requests. The transport already refuses them.
 
-- On a 401 or 403, check the request first. Confirm both headers were attached, the host is registered on both credentials, and the Access policy is Service Auth with this token included.
+- On a 401 or 403, check the request first. Confirm both headers were attached, the host is registered on the secret credential, and the Access policy is Service Auth with this token included.
 
-- Only when a request that carried both credentials is still rejected, call `credentials.request_api_access` again for the rejected half, with the same provider, placement and hosts, and `"reconnect": true`.
+- Only when a request that carried the credential is still rejected, call `credentials.request_api_access` again with the same provider, placement and hosts, and `"reconnect": true`.
 
 ## Generic requests
 
@@ -83,9 +83,9 @@ python3 ~/workspace/custom-connectors/custom.cloudflare-access/bin/sd-webui.py i
 
 ## Limits
 
-- The transport calls only HTTPS hosts named in a profile, and Muse swaps credentials in only for hosts registered on each credential. A profile host that is not registered on both credentials will fail.
+- The transport calls only HTTPS hosts named in a profile, and Muse swaps the secret in only for hosts registered on the credential. A profile host that is not registered on the secret credential will fail.
 
-- One token pair serves only the hosts registered on it. A different service token, or the same token reaching a new host, needs its own registration.
+- One secret credential serves only the hosts registered on it. A different service token, or the same token reaching a new host, needs its own registration.
 
 - Helpers are stateless one-shot processes. Anything that needs a listener, a schedule, or stored state belongs in the service's own helper or skill, not in this transport.
 
