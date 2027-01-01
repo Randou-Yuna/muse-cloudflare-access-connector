@@ -78,6 +78,10 @@ def cmd_txt2img(args) -> object:
     payload = json.loads(Path(args.request_file).read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or not payload.get("prompt"):
         raise CfAccessError("request JSON must be an object with a prompt field")
+    # Keep the generated image on the server as well as returning it.
+    payload.setdefault("do_not_save_samples", False)
+    payload.setdefault("do_not_save_grid", False)
+
     # Pin PNG output. The server validates samples_format before applying
     # override_settings, so a persistent non-PNG format (for example avif)
     # fails txt2img with "Invalid image format" unless it is pinned through
