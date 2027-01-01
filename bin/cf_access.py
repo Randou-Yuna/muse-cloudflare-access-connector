@@ -33,7 +33,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
-from dynamic_credentials import add_surrogate_to_request  # noqa: E402
+try:
+    from dynamic_credentials import add_surrogate_to_request  # noqa: E402
+except ImportError:  # Outside Muse (for example CI): data loading and
+    # validation still work; only authenticated requests need the store.
+    def add_surrogate_to_request(req, credential, allowed_hosts=None):  # noqa: ANN001
+        raise RuntimeError(
+            "dynamic_credentials is unavailable outside Muse; "
+            "authenticated requests need the Muse credential store"
+        )
 
 CONNECTOR_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_PROFILES_PATH = CONNECTOR_DIR / "profiles.json"
