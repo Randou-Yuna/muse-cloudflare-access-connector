@@ -78,20 +78,48 @@ def cmd_txt2img(args) -> object:
     payload = json.loads(Path(args.request_file).read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or not payload.get("prompt"):
         raise CfAccessError("request JSON must be an object with a prompt field")
-    # Pin PNG output for this request only, and restore other
-    # override_settings afterwards so the server default is untouched.
+    # Pin PNG output. The server validates samples_format before applying
+    # override_settings, so a persistent non-PNG format (for example avif)
+    # fails txt2img with "Invalid image format" unless it is pinned through
+    # the options endpoint first. Restore the original format afterwards.
     overrides = dict(payload.get("override_settings") or {})
     overrides["samples_format"] = "png"
     payload["override_settings"] = overrides
     payload["override_settings_restore_afterwards"] = True
 
-    result = request_json(
-        get_profile(args.profile),
-        "POST",
-        "/sdapi/v1/txt2img",
-        json_body=payload,
-        timeout=args.timeout,
-    )
+    profile = get_profile(args.profile)
+    options = request_json(profile, "GET", "/sdapi/v1/options", timeout=30)
+    original_format = options.get("samples_format") if isinstance(options, dict) else None
+    pinned = False
+    try:
+        if original_format and original_format != "png":
+            request_json(
+                profile,
+                "POST",
+                "/sdapi/v1/options",
+                json_body={"samples_format": "png"},
+                timeout=30,
+            )
+            pinned = True
+        result = request_json(
+            profile,
+            "POST",
+            "/sdapi/v1/txt2img",
+            json_body=payload,
+            timeout=args.timeout,
+        )
+    finally:
+        if pinned:
+            try:
+                request_json(
+                    profile,
+                    "POST",
+                    "/sdapi/v1/options",
+                    json_body={"samples_format": original_format},
+                    timeout=30,
+                )
+            except CfAccessError:
+                pass
     if not isinstance(result, dict) or not isinstance(result.get("images"), list):
         raise CfAccessError("txt2img response did not contain an images array")
 
