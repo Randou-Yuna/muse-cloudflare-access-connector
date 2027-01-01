@@ -1,0 +1,9 @@
+# Changelog
+
+## Unreleased
+
+- Initial generic Cloudflare Access service-token connector for Muse.
+- Code and data separation with no database: publishable code, a
+  user-owned `profiles.json` data file, and secrets only in Muse's
+  secure credential store.
+- Generic CLI for any profile, plus an SD WebUI example service helper.

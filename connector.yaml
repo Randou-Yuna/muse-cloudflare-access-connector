@@ -1,0 +1,6 @@
+id: "custom.cloudflare-access"
+title: "Cloudflare Access Service Token"
+description: "Reach services behind Cloudflare Zero Trust Access with a service token, through per-service profiles defined in profiles.json."
+include_in_prompt: false
+require_auth: false
+aliases: ["Cloudflare Zero Trust", "Cloudflare Access", "service token"]

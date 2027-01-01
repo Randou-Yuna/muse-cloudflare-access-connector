@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+# User data never enters the repository. Only profiles.example.json is tracked.
+/profiles.json
+*.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*
