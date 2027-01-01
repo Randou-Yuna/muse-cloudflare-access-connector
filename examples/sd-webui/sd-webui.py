@@ -129,6 +129,10 @@ def cmd_txt2img(args) -> object:
     if not isinstance(payload, dict) or not payload.get("prompt"):
         raise CfAccessError("request JSON must be an object with a prompt field")
     # Keep the generated image on the server as well as returning it.
+    # save_images is the switch that actually writes the file; the
+    # do_not_save_* flags alone leave the server copy unsaved.
+    payload["save_images"] = True
+    payload["send_images"] = True
     payload.setdefault("do_not_save_samples", False)
     payload.setdefault("do_not_save_grid", False)
 
