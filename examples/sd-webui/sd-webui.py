@@ -6,6 +6,8 @@ endpoint knowledge and nothing else: no hostname, no credential names, no
 secrets. Which SD WebUI it talks to comes entirely from the profile data
 (--profile, default "sd-webui").
 
+Run the copy that bin/install.py --example sd-webui puts beside cf_access.py.
+
 Commands print one JSON object. txt2img reads its request JSON from a file
 and writes decoded images plus metadata into an output directory, returning
 only a compact path manifest so base64 never enters model context.
@@ -74,6 +76,54 @@ def cmd_interrupt(args) -> object:
     )
 
 
+def _set_samples_format(profile, value: str) -> None:
+    request_json(
+        profile,
+        "POST",
+        "/sdapi/v1/options",
+        json_body={"samples_format": value},
+        timeout=30,
+    )
+
+
+def _restore_samples_format(profile, value: str) -> str | None:
+    """Put the server's own format back. Return a warning when that fails."""
+    try:
+        _set_samples_format(profile, value)
+    except CfAccessError as exc:
+        return (
+            "could not restore the server option samples_format to "
+            f"{value!r}, it may still be 'png': {exc}"
+        )
+    return None
+
+
+def _generate_png(profile, payload: dict, timeout: float) -> tuple[object, str | None]:
+    """Run txt2img with PNG output and return (result, warning).
+
+    The server validates samples_format before applying override_settings, so
+    a persistent non-PNG format (for example avif) fails txt2img with "Invalid
+    image format" unless it is pinned through the options endpoint first. That
+    option is server-wide, so it is restored whatever happens in between.
+    """
+    options = request_json(profile, "GET", "/sdapi/v1/options", timeout=30)
+    original = options.get("samples_format") if isinstance(options, dict) else None
+    must_pin = bool(original) and original != "png"
+    try:
+        if must_pin:
+            _set_samples_format(profile, "png")
+        result = request_json(
+            profile, "POST", "/sdapi/v1/txt2img", json_body=payload, timeout=timeout
+        )
+    except BaseException as exc:
+        # Restore even when pinning failed: a timed-out pin may have applied.
+        warning = _restore_samples_format(profile, original) if must_pin else None
+        if warning and isinstance(exc, CfAccessError):
+            raise CfAccessError(f"{exc}; {warning}") from exc
+        raise
+    return result, _restore_samples_format(profile, original) if must_pin else None
+
+
 def cmd_txt2img(args) -> object:
     payload = json.loads(Path(args.request_file).read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or not payload.get("prompt"):
@@ -82,52 +132,20 @@ def cmd_txt2img(args) -> object:
     payload.setdefault("do_not_save_samples", False)
     payload.setdefault("do_not_save_grid", False)
 
-    # Pin PNG output. The server validates samples_format before applying
-    # override_settings, so a persistent non-PNG format (for example avif)
-    # fails txt2img with "Invalid image format" unless it is pinned through
-    # the options endpoint first. Restore the original format afterwards.
-    overrides = dict(payload.get("override_settings") or {})
-    overrides["samples_format"] = "png"
-    payload["override_settings"] = overrides
+    overrides = payload.get("override_settings") or {}
+    if not isinstance(overrides, dict):
+        raise CfAccessError("override_settings in the request JSON must be an object")
+    payload["override_settings"] = {**overrides, "samples_format": "png"}
     payload["override_settings_restore_afterwards"] = True
 
     profile = get_profile(args.profile)
-    options = request_json(profile, "GET", "/sdapi/v1/options", timeout=30)
-    original_format = options.get("samples_format") if isinstance(options, dict) else None
-    pinned = False
-    try:
-        if original_format and original_format != "png":
-            request_json(
-                profile,
-                "POST",
-                "/sdapi/v1/options",
-                json_body={"samples_format": "png"},
-                timeout=30,
-            )
-            pinned = True
-        result = request_json(
-            profile,
-            "POST",
-            "/sdapi/v1/txt2img",
-            json_body=payload,
-            timeout=args.timeout,
-        )
-    finally:
-        if pinned:
-            try:
-                request_json(
-                    profile,
-                    "POST",
-                    "/sdapi/v1/options",
-                    json_body={"samples_format": original_format},
-                    timeout=30,
-                )
-            except CfAccessError:
-                pass
+    # Fail on an unusable output directory before spending a generation on it.
+    output_dir = Path(args.output_dir).resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    result, warning = _generate_png(profile, payload, args.timeout)
     if not isinstance(result, dict) or not isinstance(result.get("images"), list):
         raise CfAccessError("txt2img response did not contain an images array")
 
-    output_dir = Path(args.output_dir).resolve()
     batch_dir = output_dir / f"generation.{uuid.uuid4().hex[:10]}"
     batch_dir.mkdir(parents=True, exist_ok=False)
     image_paths = []
@@ -146,7 +164,10 @@ def cmd_txt2img(args) -> object:
     metadata_path.write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    return {"image_paths": image_paths, "metadata_path": str(metadata_path)}
+    manifest = {"image_paths": image_paths, "metadata_path": str(metadata_path)}
+    if warning:
+        manifest["warning"] = warning
+    return manifest
 
 
 def main() -> int:
@@ -171,7 +192,7 @@ def main() -> int:
     try:
         print(json.dumps(args.func(args), ensure_ascii=False))
         return 0
-    except (CfAccessError, OSError, json.JSONDecodeError) as exc:
+    except (CfAccessError, OSError, ValueError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
         return 1
 

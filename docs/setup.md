@@ -12,8 +12,9 @@
 
 In the Cloudflare dashboard, go to Zero Trust, Access controls, Service
 credentials, Service Tokens, and create a token for this connector. Copy
-the client ID and client secret somewhere safe. Do not paste them into
-chat or into any file in this project.
+the client ID and client secret somewhere safe. Never paste the client
+secret into chat or into any file. The client ID is an identifier and
+goes into `profiles.json` in step 3.
 
 In the Access application for your service, add a policy with the
 Service Auth action that includes this service token. Without that
@@ -30,20 +31,29 @@ python3 bin/install.py
 
 This installs code into
 `~/workspace/custom-connectors/custom.cloudflare-access/` and creates
-`profiles.json` there from the example. Re-running the installer updates
-code and never overwrites your `profiles.json`.
+`profiles.json` there from the example. To update, pull the clone and run
+its `bin/install.py` again. It never overwrites your `profiles.json`.
+
+Only the generic core is installed by default. To add a service example,
+name it, such as `python3 bin/install.py --example sd-webui`. Later
+updates refresh the examples that you installed.
 
 ## 3. Write your data
 
-Edit `~/workspace/custom-connectors/custom.cloudflare-access/profiles.json`.
-Name the profile after the service, set `base_url` and `allowed_hosts`
-to the service's public hostname, set `auth.client_id` to the service
-token's client ID, and set `auth.client_secret_credential` to the
-credential name that will hold the secret. The convention is
-`custom.cloudflare-access-<profile>-client-secret`. The client ID is an
-identifier and belongs in this data file. The client secret does not.
+Edit `~/workspace/custom-connectors/custom.cloudflare-access/profiles.json`:
 
-List every hostname this token should reach in `allowed_hosts` now. The
+- Name the profile after the service.
+- Set `base_url` to the service's public URL, such as
+  `https://service.example.com`, without a query or fragment.
+- Set `allowed_hosts` to the service's public hostname.
+- Set `auth.client_id` to the service token's client ID.
+- Set `auth.client_secret_credential` to the name of the credential that
+  will hold the client secret. The convention is
+  `custom.cloudflare-access-<profile>-client-secret`.
+
+List every hostname this token should reach in `allowed_hosts` now. A
+profile calls only the host in its `base_url`, so each further service
+needs its own profile, as described in [new-service.md](new-service.md). The
 registered host list is fixed at credential setup, and adding a host
 later means registering the credential again and re-entering the secret.
 
@@ -59,8 +69,8 @@ flow, using the profile data:
 - Hosts: the profile's `allowed_hosts`.
 
 Enter the client secret on the secure page. It goes to Muse's
-credential store and never passes through chat or files. Only one
-credential is registered because Muse's egress refuses a request that
+credential store without passing through chat or files. You register one
+credential per profile, because Muse's egress refuses a request that
 matches multiple credential surrogates.
 
 ## 5. Verify
@@ -70,8 +80,13 @@ python3 ~/workspace/custom-connectors/custom.cloudflare-access/bin/cf-access.py 
 python3 ~/workspace/custom-connectors/custom.cloudflare-access/bin/cf-access.py request --profile <name> --method GET --path /health
 ```
 
-Use a read-only path your service actually serves. A 200 response proves
-the token, the policy, and the credential registration. A refused
-redirect means the Service Auth policy is missing or does not include
-the token. A 401 or 403 means the token pair is wrong, expired, or not
-included in the policy.
+Replace `/health` with a read-only path that your service serves behind
+Access. The result tells you which part to check:
+
+- A 200 response means that Access accepted the token and the service
+  answered.
+- A refused redirect usually means that the Service Auth policy is
+  missing or does not include the token.
+- A 401 or 403 can mean that the token pair is wrong, expired, revoked, or
+  not included in the policy. The service itself can also return these
+  statuses, so read the response body first.

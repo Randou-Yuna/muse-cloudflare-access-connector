@@ -18,6 +18,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile check
-        run: python -m compileall -q bin tests
+        run: python -m compileall -q bin examples tests
       - name: Unit tests
         run: python -m unittest discover -s tests -v
