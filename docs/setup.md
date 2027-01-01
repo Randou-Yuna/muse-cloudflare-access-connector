@@ -23,7 +23,7 @@ connector refuses the redirect.
 ## 2. Install the code
 
 ```bash
-git clone https://github.com/bot0419/muse-cloudflare-access-connector
+git clone https://github.com/Randou-Yuna/muse-cloudflare-access-connector
 cd muse-cloudflare-access-connector
 python3 bin/install.py
 ```

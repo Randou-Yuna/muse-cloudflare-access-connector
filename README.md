@@ -22,7 +22,7 @@ credential pages.
 ```text
 請幫我把 muse-cloudflare-access-connector 設定起來，讓你（我的 Muse）能透過 Cloudflare Zero Trust 的 service token 存取我的服務。
 
-專案：https://github.com/bot0419/muse-cloudflare-access-connector
+專案：https://github.com/Randou-Yuna/muse-cloudflare-access-connector
 
 請依序進行：
 1. 取得專案（git clone 或下載），先閱讀 README.md、docs/design.md、docs/setup.md 與 CONNECTOR.md，理解程式碼與資料分離的設計和安全規則。
