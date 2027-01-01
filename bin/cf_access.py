@@ -191,6 +191,7 @@ def request(
     if json_body is not None:
         data = json.dumps(json_body).encode("utf-8")
         headers["Content-Type"] = "application/json"
+    headers.setdefault("User-Agent", "muse-cloudflare-access-connector/1.0")
     headers["CF-Access-Client-Id"] = profile.client_id
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     add_surrogate_to_request(

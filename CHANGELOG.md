@@ -7,6 +7,8 @@
   user-owned `profiles.json` data file, and secrets only in Muse's
   secure credential store.
 - Generic CLI for any profile, plus an SD WebUI example service helper.
+- Explicit User-Agent, so Cloudflare's browser-signature check does
+  not answer Error 1010 before Access evaluates the token.
 - One registered credential per profile, for the client secret. The
   client ID is an identifier kept in the data file, because Muse's
   egress refuses requests matching multiple credential surrogates.

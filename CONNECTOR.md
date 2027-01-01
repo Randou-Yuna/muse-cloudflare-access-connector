@@ -28,6 +28,8 @@ python3 ~/workspace/custom-connectors/custom.cloudflare-access/bin/cf-access.py 
 
 - Keep redirects disabled on authenticated requests. The transport already refuses them.
 
+- The transport sends its own `User-Agent`. Without one, Cloudflare's browser-signature check answers Python clients with Error 1010 before Access evaluates the token (verified 2027-01-01).
+
 - On a 401 or 403, check the request first. Confirm both headers were attached, the host is registered on the secret credential, and the Access policy is Service Auth with this token included.
 
 - Only when a request that carried the credential is still rejected, call `credentials.request_api_access` again with the same provider, placement and hosts, and `"reconnect": true`.
